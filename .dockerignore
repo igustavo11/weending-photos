@@ -1,0 +1,20 @@
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+docker-compose.*.yml
+
+# docs
+*.md
+LICENSE
+
+# build local do frontend — é reconstruído dentro do container
+web/dist
+web/node_modules
+
+# artefatos locais
+*.log
+.env
+.env.*
+!.env.example

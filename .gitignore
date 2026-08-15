@@ -1,0 +1,30 @@
+# env
+.env
+.env.*
+!.env.example
+
+# go
+*.exe
+*.test
+*.out
+wedding-album
+app
+
+# node / frontend
+web/node_modules/
+web/dist/
+
+# docker
+docker-compose.override.yml
+
+# editors / os
+.claude/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# misc
+*.log
+*.zip
+tmp/
