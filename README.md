@@ -25,6 +25,16 @@ Guest                              Couple
    sees the full album
 ```
 
+## Design
+
+Editorial wedding-invite look: cream/olive palette, **Cormorant Garamond**
+(display, incl. italic) + **Jost** (body/UI), sharp 2px radii. Colors and
+type are wired through the shadcn CSS tokens (`web/src/index.css`), so
+`Button`/`Card`/`Input`/`Dialog`/`Badge` all pick it up automatically. The
+guest side is a small screen flow (home → preview → sending → sent → vault),
+not a single scrolling page — see `web/src/hooks/use-guest-flow.ts` and
+`web/src/components/guest/`.
+
 ## Architecture
 
 ```
@@ -61,10 +71,11 @@ wedding-album/
 │       ├── qr.go           # QR code generation (PNG)
 │       └── static.go       # embedded SPA (web/dist) + route fallback
 └── web/                    # React 19 SPA + TS + Vite + Tailwind v4 + shadcn
+    ├── public/assets/      # couple's monogram + lockup logo (PNG)
     └── src/
-        ├── pages/          # screens (guest, album, admin)
-        ├── hooks/          # data hooks (fetch /api routes)
-        ├── components/     # UI components (shadcn + custom)
+        ├── pages/          # guest.tsx (screen flow) and admin.tsx
+        ├── hooks/          # data hooks + client state (guest flow, countdown)
+        ├── components/     # UI components (shadcn ui/ + guest/ + admin/)
         └── lib/            # utilities (api client, etc.)
 ```
 

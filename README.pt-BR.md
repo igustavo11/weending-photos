@@ -25,6 +25,16 @@ Convidado                          Noivos
    vê o álbum completo
 ```
 
+## Design
+
+Visual de convite de casamento editorial: paleta creme/oliva, **Cormorant
+Garamond** (display, com itálico) + **Jost** (corpo/UI), radius de 2px. Cores
+e tipografia passam pelos tokens CSS do shadcn (`web/src/index.css`), então
+`Button`/`Card`/`Input`/`Dialog`/`Badge` herdam tudo automaticamente. O lado
+do convidado é um pequeno fluxo de telas (início → prévia → enviando →
+enviado → cofre), não uma página única com scroll — ver
+`web/src/hooks/use-guest-flow.ts` e `web/src/components/guest/`.
+
 ## Arquitetura
 
 ```
@@ -61,10 +71,11 @@ wedding-album/
 │       ├── qr.go           # geração do QR code (PNG)
 │       └── static.go       # SPA embutida (web/dist) + fallback de rotas
 └── web/                    # SPA React 19 + TS + Vite + Tailwind v4 + shadcn
+    ├── public/assets/      # monograma e logo (lockup) do casal, em PNG
     └── src/
-        ├── pages/          # telas (convidado, álbum, admin)
-        ├── hooks/          # hooks de dados (fetch das rotas /api)
-        ├── components/     # componentes de UI (shadcn + próprios)
+        ├── pages/          # guest.tsx (fluxo de telas) e admin.tsx
+        ├── hooks/          # hooks de dados + estado (fluxo do convidado, countdown)
+        ├── components/     # componentes de UI (shadcn ui/ + guest/ + admin/)
         └── lib/            # utilidades (api client, etc.)
 ```
 
