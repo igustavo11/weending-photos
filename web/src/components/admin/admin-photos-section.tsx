@@ -1,13 +1,10 @@
 import { Download } from "lucide-react";
 import { PhotoGrid } from "@/components/photo-grid";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAdminPhotos, useDeletePhoto } from "@/hooks/use-admin";
-import { useConfig } from "@/hooks/use-config";
 import type { Photo } from "@/lib/api";
 
 export function AdminPhotosSection({ authed }: { authed: boolean }) {
-  const { data: config } = useConfig();
   const photos = useAdminPhotos(authed);
   const deletePhoto = useDeletePhoto();
 
@@ -19,19 +16,22 @@ export function AdminPhotosSection({ authed }: { authed: boolean }) {
   const list: Photo[] = photos.data?.photos ?? [];
 
   return (
-    <section className="mt-8">
-      <h2 className="flex items-center gap-2 font-medium">
-        Fotos ({list.length})
-        <Badge variant={config?.released ? "default" : "secondary"}>
-          {config?.released ? "álbum liberado" : "no cofre"}
-        </Badge>
-      </h2>
-      <PhotoGrid photos={list} onDelete={remove} />
-      <a href="/api/admin/zip" className="mt-6 block">
-        <Button variant="outline" className="w-full">
-          <Download /> Baixar álbum completo (.zip)
-        </Button>
-      </a>
+    <section className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[11px] tracking-[0.18em] text-muted-foreground uppercase">Moderação</h2>
+        <a href="/api/admin/zip" download>
+          <Button size="sm" className="tracking-[0.14em] uppercase">
+            <Download /> Baixar tudo (.zip)
+          </Button>
+        </a>
+      </div>
+      {list.length === 0 ? (
+        <div className="border border-dashed border-border px-5 py-16 text-center text-sm text-muted-foreground">
+          O cofre está vazio.
+        </div>
+      ) : (
+        <PhotoGrid photos={list} onDelete={remove} className="px-0" />
+      )}
     </section>
   );
 }
