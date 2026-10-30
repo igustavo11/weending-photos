@@ -91,6 +91,7 @@ func (s *Server) handleAdminZip(w http.ResponseWriter, r *http.Request) {
 	filename := "album-casamento-" + time.Now().Format("2006-01-02") + ".zip"
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 
 	zw := zip.NewWriter(w)
@@ -101,8 +102,9 @@ func (s *Server) handleAdminZip(w http.ResponseWriter, r *http.Request) {
 			log.Printf("zip: obter %s: %v", photo.R2Key, err)
 			continue
 		}
-		name := fmt.Sprintf("%03d-%s.jpg", i+1, sanitizeFilename(photo.GuestName))
-		entry, err := zw.Create(name)
+		name := fmt.Sprintf("%03d-%s%s", i+1, sanitizeFilename(photo.GuestName), fileExt(photo.R2Key))
+		// Photos are already compressed; storing avoids wasting CPU on a small machine.
+		entry, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store})
 		if err != nil {
 			obj.Body.Close()
 			log.Printf("zip: criar entrada %s: %v", name, err)

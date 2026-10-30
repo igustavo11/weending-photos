@@ -14,14 +14,14 @@ const sessionCookie = "wa_session"
 type Server struct {
 	cfg           *config.Config
 	db            *db.DB
-	storage       *storage.Storage
+	storage       storage.Store
 	dist          fs.FS
 	mux           *http.ServeMux
 	uploadLimiter *rateLimiter
 	loginLimiter  *rateLimiter
 }
 
-func New(cfg *config.Config, database *db.DB, st *storage.Storage, dist fs.FS) *Server {
+func New(cfg *config.Config, database *db.DB, st storage.Store, dist fs.FS) *Server {
 	s := &Server{
 		cfg:           cfg,
 		db:            database,

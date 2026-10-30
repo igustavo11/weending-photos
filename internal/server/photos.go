@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -134,6 +135,53 @@ func (s *Server) handleUploadPhotos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]int{"uploaded": uploaded})
 }
 
+var slugReplacer = strings.NewReplacer(
+	"á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a",
+	"é", "e", "è", "e", "ê", "e", "ë", "e",
+	"í", "i", "ì", "i", "î", "i", "ï", "i",
+	"ó", "o", "ò", "o", "ô", "o", "õ", "o", "ö", "o",
+	"ú", "u", "ù", "u", "û", "u", "ü", "u",
+	"ç", "c", "ñ", "n",
+)
+
+// slugify turns a guest name into a safe, readable path segment.
+func slugify(name string) string {
+	name = slugReplacer.Replace(strings.ToLower(name))
+	var b strings.Builder
+	dash := false
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	slug := strings.TrimRight(b.String(), "-")
+	if len(slug) > 40 {
+		slug = strings.TrimRight(slug[:40], "-")
+	}
+	if slug == "" {
+		return "convidado"
+	}
+	return slug
+}
+
+var photoTZ = func() *time.Location {
+	if loc, err := time.LoadLocation("America/Sao_Paulo"); err == nil {
+		return loc
+	}
+	return time.UTC
+}()
+
+// photoKey builds a browsable storage key: 2026-11-14/maria-silva/153045-a1b2c3.jpg
+func photoKey(guestName, ext string, now time.Time) string {
+	now = now.In(photoTZ)
+	return now.Format("2006-01-02") + "/" + slugify(guestName) + "/" +
+		now.Format("150405") + "-" + uuid.NewString()[:6] + ext
+}
+
 func fileExt(name string) string {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
 		return name[i:]
@@ -159,7 +207,7 @@ func (s *Server) putFile(r *http.Request, fh *multipart.FileHeader) (string, str
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return "", "", err
 	}
-	key := "photos/" + uuid.NewString() + ext
+	key := photoKey(strings.TrimSpace(r.FormValue("name")), ext, time.Now())
 	if err := s.storage.Put(r.Context(), key, f, contentType); err != nil {
 		return "", "", err
 	}
@@ -212,8 +260,13 @@ func (s *Server) handlePhotoFile(w http.ResponseWriter, r *http.Request) {
 		contentType = contentTypeFor(fileExt(photo.R2Key))
 	}
 	w.Header().Set("Content-Type", contentType)
-	if obj.ContentLength != nil {
-		w.Header().Set("Content-Length", strconv.FormatInt(*obj.ContentLength, 10))
+	if obj.Size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(obj.Size, 10))
+	}
+	if r.URL.Query().Get("download") != "" {
+		// Explicit attachment so iOS Safari/PWA saves the file instead of navigating to it.
+		name := "foto-" + slugify(photo.GuestName) + "-" + photo.ID[:8] + fileExt(photo.R2Key)
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.WriteHeader(http.StatusOK)

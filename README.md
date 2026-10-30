@@ -61,7 +61,7 @@ wedding-album/
 ├── internal/
 │   ├── config/config.go    # environment variables + validation (see .env.example)
 │   ├── db/db.go            # Postgres connection (pgx) + automatic schema
-│   ├── storage/storage.go  # S3 client (aws-sdk-go-v2) for Cloudflare R2 / MinIO
+│   ├── storage/            # Store interface: s3.go (Cloudflare R2), local.go (disk, dev)
 │   └── server/             # HTTP
 │       ├── server.go       # routes (Go 1.22 mux "METHOD /path") + middlewares
 │       ├── respond.go      # HTTP response helpers (JSON, errors)
@@ -99,15 +99,25 @@ wedding-album/
 
 ## Local development
 
-### Full stack (app + Postgres + MinIO)
+### Full stack (app + Postgres, photos on a local volume)
 
 ```bash
 docker compose up --build
 ```
 
 - App: http://localhost:8081 (dashboard at `/admin`, password `casamento`)
-- MinIO Console: http://localhost:9001 (`minioadmin` / `minioadmin`) — the
-  `wedding-album` bucket is created automatically by the `minio-init` service
+- No bucket needed locally: photos are written to a Docker volume
+  (`STORAGE_DRIVER=local`). Setting any `R2_*` variable switches to Cloudflare R2.
+- Objects get readable keys: `2026-11-14/maria-silva/153045-a1b2c3.jpg`.
+
+### Production (Railway + R2)
+
+Deploy the `Dockerfile` as-is (frontend is embedded in the Go binary, so one
+service serves site and API). Variables: `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`
+from a Railway Postgres service), `ADMIN_PASSWORD`, `SESSION_SECRET`,
+`PUBLIC_BASE_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+`R2_BUCKET`. Point your domain at the service via a CNAME (Railway → Settings →
+Networking → Custom Domain).
 
 ### Frontend with hot-reload
 

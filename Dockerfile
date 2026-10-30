@@ -23,13 +23,16 @@ COPY main.go ./
 COPY internal/ ./internal/
 COPY --from=web /src/web/dist ./web/dist
 
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app . \
+    && mkdir /data && chown 65532:65532 /data
 
 # ---------- Stage 3: imagem final mínima ----------
 # distroless/static inclui CA certificates e tzdata
 FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=build /app /app
+# Writable dir for the local storage driver (dev only; production uses R2).
+COPY --from=build --chown=nonroot:nonroot /data /data
 
 USER nonroot:nonroot
 EXPOSE 8080

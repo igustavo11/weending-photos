@@ -9,6 +9,8 @@ import (
 type Config struct {
 	Port               string
 	DatabaseURL        string
+	StorageDriver      string
+	LocalStorageDir    string
 	R2EndpointOverride string
 	R2AccountID        string
 	R2AccessKeyID      string
@@ -25,6 +27,7 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		Port:               env("PORT", "8080"),
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		LocalStorageDir:    env("LOCAL_STORAGE_DIR", "./data/photos"),
 		R2EndpointOverride: env("R2_ENDPOINT", ""),
 		R2AccountID:        os.Getenv("R2_ACCOUNT_ID"),
 		R2AccessKeyID:      os.Getenv("R2_ACCESS_KEY_ID"),
@@ -37,27 +40,37 @@ func Load() (*Config, error) {
 		MaxPhotoBytes:      20 << 20,
 	}
 
+	cfg.StorageDriver = os.Getenv("STORAGE_DRIVER")
+	if cfg.StorageDriver == "" {
+		// Any R2 setting means production; otherwise fall back to local disk.
+		if cfg.R2Bucket != "" || cfg.R2AccountID != "" || cfg.R2EndpointOverride != "" {
+			cfg.StorageDriver = "s3"
+		} else {
+			cfg.StorageDriver = "local"
+		}
+	}
+
 	var missing []string
 	if cfg.DatabaseURL == "" {
 		missing = append(missing, "DATABASE_URL")
 	}
-	if cfg.R2EndpointOverride == "" && cfg.R2AccountID == "" {
-		missing = append(missing, "R2_ACCOUNT_ID")
-	}
-	if cfg.R2AccountID != "" && cfg.R2EndpointOverride != "" {
-		cfg.R2AccountID = ""
-	}
-	if cfg.R2AccessKeyID == "" {
-		missing = append(missing, "R2_ACCOUNT_ID")
-	}
-	if cfg.R2AccessKeyID == "" {
-		missing = append(missing, "R2_ACCESS_KEY_ID")
-	}
-	if cfg.R2SecretAccessKey == "" {
-		missing = append(missing, "R2_SECRET_ACCESS_KEY")
-	}
-	if cfg.R2Bucket == "" {
-		missing = append(missing, "R2_BUCKET")
+	switch cfg.StorageDriver {
+	case "local":
+	case "s3":
+		if cfg.R2EndpointOverride == "" && cfg.R2AccountID == "" {
+			missing = append(missing, "R2_ACCOUNT_ID")
+		}
+		if cfg.R2AccessKeyID == "" {
+			missing = append(missing, "R2_ACCESS_KEY_ID")
+		}
+		if cfg.R2SecretAccessKey == "" {
+			missing = append(missing, "R2_SECRET_ACCESS_KEY")
+		}
+		if cfg.R2Bucket == "" {
+			missing = append(missing, "R2_BUCKET")
+		}
+	default:
+		return nil, fmt.Errorf("invalid STORAGE_DRIVER %q (use local or s3)", cfg.StorageDriver)
 	}
 	if cfg.AdminPassword == "" {
 		missing = append(missing, "ADMIN_PASSWORD")

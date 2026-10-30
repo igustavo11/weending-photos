@@ -11,12 +11,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-type Storage struct {
+// S3 stores files in an S3-compatible bucket (Cloudflare R2 in production).
+type S3 struct {
 	client *s3.Client
 	bucket string
 }
 
-func New(endpoint, region, accessKey, secretKey, bucket string) (*Storage, error) {
+func NewS3(endpoint, region, accessKey, secretKey, bucket string) (*S3, error) {
 	cfg, err := awsconfig.LoadDefaultConfig(context.Background(),
 		awsconfig.WithRegion(region),
 		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(accessKey, secretKey, "")),
@@ -28,10 +29,10 @@ func New(endpoint, region, accessKey, secretKey, bucket string) (*Storage, error
 		o.BaseEndpoint = aws.String(endpoint)
 		o.UsePathStyle = true
 	})
-	return &Storage{client: client, bucket: bucket}, nil
+	return &S3{client: client, bucket: bucket}, nil
 }
 
-func (s *Storage) Put(ctx context.Context, key string, r io.Reader, contentType string) error {
+func (s *S3) Put(ctx context.Context, key string, r io.Reader, contentType string) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(s.bucket),
 		Key:         aws.String(key),
@@ -41,14 +42,22 @@ func (s *Storage) Put(ctx context.Context, key string, r io.Reader, contentType 
 	return err
 }
 
-func (s *Storage) Get(ctx context.Context, key string) (*s3.GetObjectOutput, error) {
-	return s.client.GetObject(ctx, &s3.GetObjectInput{
+func (s *S3) Get(ctx context.Context, key string) (*Object, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
 	})
+	if err != nil {
+		return nil, err
+	}
+	size := int64(-1)
+	if out.ContentLength != nil {
+		size = *out.ContentLength
+	}
+	return &Object{Body: out.Body, Size: size}, nil
 }
 
-func (s *Storage) Delete(ctx context.Context, key string) error {
+func (s *S3) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),

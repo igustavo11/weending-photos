@@ -36,10 +36,17 @@ func main() {
 	}
 	defer database.Close()
 
-	st, err := storage.New(cfg.R2Endpoint(), "auto", cfg.R2AccessKeyID, cfg.R2SecretAccessKey, cfg.R2Bucket)
+	var st storage.Store
+	switch cfg.StorageDriver {
+	case "s3":
+		st, err = storage.NewS3(cfg.R2Endpoint(), "auto", cfg.R2AccessKeyID, cfg.R2SecretAccessKey, cfg.R2Bucket)
+	default:
+		st, err = storage.NewLocal(cfg.LocalStorageDir)
+	}
 	if err != nil {
 		log.Fatalf("storage: %v", err)
 	}
+	log.Printf("storage driver: %s", cfg.StorageDriver)
 
 	dist, err := fs.Sub(distFS, "web/dist")
 	if err != nil {
