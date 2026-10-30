@@ -4,9 +4,33 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Photo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-function downloadName(p: Photo): string {
+const EXT_BY_TYPE: Record<string, string> = {
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+};
+
+function downloadName(p: Photo, type: string): string {
   const who = (p.guestName || "convidado").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return `foto-${who}-${p.id}.jpg`;
+  return `foto-${who}-${p.id.slice(0, 8)}.${EXT_BY_TYPE[type] ?? "jpg"}`;
+}
+
+// iOS ignores <a download> in the installed PWA and sends files to Files, not Photos.
+// The share sheet offers "Save Image" straight to Photos; the attachment URL is the fallback.
+async function savePhoto(p: Photo) {
+  try {
+    const res = await fetch(p.url, { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`erro ${res.status}`);
+    const blob = await res.blob();
+    const file = new File([blob], downloadName(p, blob.type), { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") return;
+  }
+  window.location.assign(`${p.url}?download=1`);
 }
 
 export function PhotoGrid({
@@ -38,15 +62,17 @@ export function PhotoGrid({
                 className="h-full w-full object-cover"
               />
             </button>
-            <a
-              href={p.url}
-              download={downloadName(p)}
-              onClick={(e) => e.stopPropagation()}
-              className="absolute top-2 left-2 z-10 flex h-6.5 w-6.5 items-center justify-center bg-card/90 text-foreground hover:bg-foreground hover:text-primary-foreground"
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void savePhoto(p);
+              }}
+              className="absolute top-2 left-2 z-10 flex h-6.5 w-6.5 cursor-pointer items-center justify-center bg-card/90 text-foreground hover:bg-foreground hover:text-primary-foreground"
               aria-label="baixar foto"
             >
               <Download className="h-3.5 w-3.5" />
-            </a>
+            </button>
             {onDelete && (
               <button
                 type="button"
@@ -73,14 +99,14 @@ export function PhotoGrid({
           {open && (
             <div className="relative">
               <img src={open.url} alt="" className="max-h-[80vh] w-full object-contain" />
-              <a
-                href={open.url}
-                download={downloadName(open)}
-                className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center bg-card/90 text-foreground hover:bg-foreground hover:text-primary-foreground"
+              <button
+                type="button"
+                onClick={() => void savePhoto(open)}
+                className="absolute top-3 right-3 flex h-9 w-9 cursor-pointer items-center justify-center bg-card/90 text-foreground hover:bg-foreground hover:text-primary-foreground"
                 aria-label="baixar foto"
               >
                 <Download className="h-4 w-4" />
-              </a>
+              </button>
             </div>
           )}
         </DialogContent>
